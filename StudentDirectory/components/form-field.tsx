@@ -1,55 +1,41 @@
-import { StyleSheet, Text, TextInput, View } from 'react-native';
-import type { TextInputProps } from 'react-native';
+import { StyleSheet, Text, TextInput, View, type KeyboardTypeOptions } from "react-native";
 
-interface FormFieldProps {
+type FormFieldProps = {
   label: string;
   value: string;
   onChangeText: (text: string) => void;
   onBlur?: () => void;
   error?: string;
-  placeholder?: string;
   multiline?: boolean;
-  autoCapitalize?: TextInputProps['autoCapitalize'];
-  editable?: boolean;
-  testID?: string;
-}
+  keyboardType?: KeyboardTypeOptions;
+  placeholder?: string;
+};
 
-export default function FormField({
-  label, value, onChangeText, onBlur, error, placeholder,
-  multiline = false, autoCapitalize = 'sentences', editable = true, testID,
-}: FormFieldProps) {
+export default function FormField({ label, value, onChangeText, onBlur, error, multiline, keyboardType, placeholder }: FormFieldProps) {
   return (
-    <View style={styles.container}>
+    <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
       <TextInput
-        accessibilityLabel={label}
-        accessibilityHint={error}
-        testID={testID}
-        style={[styles.input, multiline && styles.multiline, error ? styles.inputError : null]}
+        style={[styles.input, multiline && styles.multi, error && styles.invalid]}
         value={value}
         onChangeText={onChangeText}
         onBlur={onBlur}
         placeholder={placeholder}
-        placeholderTextColor="#64748B"
+        placeholderTextColor="#94A3B8"
+        keyboardType={keyboardType}
         multiline={multiline}
-        autoCapitalize={autoCapitalize}
-        editable={editable}
-        autoCorrect={autoCapitalize !== 'none'}
+        textAlignVertical={multiline ? "top" : "center"}
       />
-      {error ? <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : null}
+      {error ? <Text style={styles.error}>{error}</Text> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { marginBottom: 18 },
-  label: { fontSize: 14, fontWeight: '600', color: '#334155', marginBottom: 7 },
-  input: {
-    backgroundColor: '#F1F5F9', borderRadius: 10, paddingHorizontal: 14,
-    paddingVertical: 12, minHeight: 48, fontSize: 16, color: '#1E293B',
-    borderWidth: 1, borderColor: '#CBD5E1',
-  },
-  multiline: { minHeight: 100, textAlignVertical: 'top' },
-  inputError: { borderColor: '#DC2626', backgroundColor: '#FEF2F2' },
-  error: { fontSize: 12, color: '#B91C1C', marginTop: 5, lineHeight: 18 },
+  field: { marginBottom: 14 },
+  label: { fontSize: 13, fontWeight: "600", color: "#0D1F4E", marginBottom: 6 },
+  input: { backgroundColor: "#FFFFFF", borderRadius: 8, borderWidth: 1, borderColor: "#CBD5E1", paddingHorizontal: 12, paddingVertical: 11, fontSize: 14, color: "#0F172A" },
+  multi: { minHeight: 85 },
+  invalid: { borderColor: "#EF4444" },
+  error: { color: "#DC2626", fontSize: 12, marginTop: 5 },
 });

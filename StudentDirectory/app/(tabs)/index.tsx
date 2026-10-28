@@ -1,83 +1,92 @@
-import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import SearchBar from '../../components/search-bar';
-import StudentDetail from '../../components/student-detail';
-import StudentItem from '../../components/student-item';
-import type { Student } from '../../data/students';
-import { searchStudents } from '../../utils/search-students';
-import { useRouter } from 'expo-router';
-import { useStudents } from '../../context/students-context';
-import { confirmAction } from '../../utils/confirm-action';
+import { router } from "expo-router";
+import { useState } from "react";
+import { Alert, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import SearchBar from "../../components/search-bar";
+import StudentDetail from "../../components/student-detail";
+import StudentItem from "../../components/student-item";
+import { useStudents } from "../../context/students-context";
+import type { Student } from "../../data/students";
 
-export default function HomePage() {
+export default function Index() {
   const { students, dispatch } = useStudents();
-  const router = useRouter();
-  const [query, setQuery] = useState('');
-  // Keep an ID and derive the current object: removed cards cannot stay on screen.
+  const [query, setQuery] = useState("");
+  const [sortAsc, setSortAsc] = useState(true); // Retained from Week 2 Exercise 2
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const selectedStudent = students.find((student) => student.id === selectedId) ?? null;
-  const filtered = searchStudents(students, query);
-  const handleSelect = (student: Student) => setSelectedId((previous) => previous === student.id ? null : student.id);
-  const handleAdd = () => {
-    setQuery('');
-    setSelectedId(null);
-    router.push('/(tabs)/add-student');
-  };
-  const handleReset = () => confirmAction(
-    'Reset Directory', 'Restore the original students? Added entries will be removed.', 'Reset',
-    () => {
-      dispatch({ type: 'RESET' });
-      setSelectedId(null);
-      setQuery('');
-    },
-  );
 
-  
+  const filtered = students.filter(
+    (s) => s.name.toLowerCase().includes(query.toLowerCase()) ||
+      s.department.toLowerCase().includes(query.toLowerCase())
+  );
+  const sorted = [...filtered].sort((a, b) =>
+    sortAsc ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name)
+  );
+  // Derive selected student from CURRENT context, avoiding stale details after deletion.
+  const selectedStudent = students.find((s) => s.id === selectedId);
+
+  const handleSelect = (student: Student) => {
+    setSelectedId((prev) => prev === student.id ? null : student.id);
+  };
+
+  const handleReset = () => {
+    Alert.alert("Reset Directory", "Restore the original student list?", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Reset",
+        style: "destructive",
+        onPress: () => {
+          dispatch({ type: "RESET" }); // MUST be inside the confirmation callback.
+          setSelectedId(null);
+        },
+      },
+    ]);
+  };
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
-      <View style={styles.content}>
-        <View style={styles.titleBar}>
-          <View style={styles.titleGroup}>
-            <Text style={styles.eyebrow}>STUDENTDIRECTORY</Text>
-            <Text style={styles.title} testID="directory-title">Student Directory ({students.length})</Text>
-          </View>
-          <View style={styles.actions}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Reset directory" onPress={handleReset} style={styles.resetButton}><Text style={styles.resetText}>Reset</Text></Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="Add student" onPress={handleAdd} style={styles.addButton}>
-              <Text style={styles.addText}>+ Add</Text>
-            </Pressable>
-          </View>
+    <SafeAreaView style={styles.screen}>
+      <View style={styles.titleBar}>
+        {/* Week 5 Feature 2: derived count, never a separate state variable. */}
+        <Text style={styles.title}>Student Directory ({students.length})</Text>
+        <View style={styles.actions}>
+          <Pressable style={styles.sortButton} onPress={() => setSortAsc((prev) => !prev)}>
+            <Text style={styles.buttonText}>{sortAsc ? "A-Z" : "Z-A"}</Text>
+          </Pressable>
+          <Pressable style={styles.resetButton} onPress={handleReset}>
+            <Text style={styles.buttonText}>Reset</Text>
+          </Pressable>
+          <Pressable style={styles.addButton} onPress={() => router.push("/(tabs)/add-student")}>
+            <Text style={styles.buttonText}>+ Add</Text>
+          </Pressable>
         </View>
-        <SearchBar value={query} onChangeText={setQuery} />
-        <Text style={styles.results} accessibilityLiveRegion="polite">{filtered.length} {filtered.length === 1 ? 'student' : 'students'} shown · tap a card for details</Text>
-        <FlatList style={styles.list} contentContainerStyle={styles.listContent}
-          data={filtered} keyExtractor={(item) => item.id} keyboardShouldPersistTaps="handled"
-          extraData={selectedId}
-          renderItem={({ item }) => <StudentItem student={item} onPress={handleSelect} isSelected={selectedId === item.id} />}
-          ListEmptyComponent={<View style={styles.empty}><Text style={styles.emptyTitle}>No students found</Text><Text style={styles.emptyText}>{query ? `No students match “${query}”. Try a different search.` : 'Use + Add to join the directory.'}</Text></View>}
-        />
-        {selectedStudent ? <StudentDetail student={selectedStudent} onClose={() => setSelectedId(null)} /> : null}
       </View>
+      <SearchBar value={query} onChangeText={setQuery} />
+      <FlatList
+        data={sorted}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item }) => <StudentItem student={item} onPress={handleSelect} isSelected={selectedId === item.id} />}
+        // Week 2 Exercise 1, now sourced from dynamic context instead of STUDENTS.
+        ListHeaderComponent={
+          <View style={styles.listHeader}>
+            <Text style={styles.summary}>Showing {filtered.length} of {students.length} students</Text>
+          </View>
+        }
+        ListEmptyComponent={<Text style={styles.empty}>No students match "{query}"</Text>}
+      />
+      {selectedStudent && <StudentDetail student={selectedStudent} />}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F0F4F8' },
-  content: { flex: 1, width: '100%', maxWidth: 900, alignSelf: 'center' },
-  titleBar: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, alignItems: 'center', justifyContent: 'space-between', padding: 20, backgroundColor: '#0D1F4E' },
-  titleGroup: { flexShrink: 1 }, eyebrow: { fontSize: 10, letterSpacing: 1.5, color: '#99F6E4', marginBottom: 7 },
-  title: { fontSize: 22, fontWeight: '800', color: '#FFFFFF' },
-  actions: { flexDirection: 'row', gap: 8 },
-  addButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 18, borderRadius: 10, backgroundColor: '#0F766E' },
-  addText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
-  resetButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, borderColor: '#94A3B8' },
-  resetText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
-  results: { color: '#64748B', fontSize: 12, marginHorizontal: 18, marginTop: 4, marginBottom: 12 },
-  list: { flex: 1, minHeight: 120 }, listContent: { paddingHorizontal: 16, paddingBottom: 16 },
-  empty: { alignItems: 'center', paddingHorizontal: 16, paddingVertical: 42 },
-  emptyTitle: { fontSize: 18, fontWeight: '700', color: '#334155' },
-  emptyText: { fontSize: 14, lineHeight: 22, color: '#64748B', textAlign: 'center', marginTop: 8 },
+  screen: { flex: 1, backgroundColor: "#F0F4F8" },
+  titleBar: { paddingHorizontal: 12, paddingVertical: 12, backgroundColor: "#0D1F4E", gap: 10 },
+  title: { color: "#FFFFFF", fontWeight: "700", fontSize: 20 },
+  actions: { flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 8 },
+  sortButton: { backgroundColor: "#334155", borderRadius: 8, paddingHorizontal: 11, paddingVertical: 8 },
+  resetButton: { backgroundColor: "#B45309", borderRadius: 8, paddingHorizontal: 11, paddingVertical: 8 },
+  addButton: { backgroundColor: "#0D9488", borderRadius: 8, paddingHorizontal: 11, paddingVertical: 8 },
+  buttonText: { color: "#FFFFFF", fontWeight: "700", fontSize: 13 },
+  listHeader: { padding: 14, backgroundColor: "#F0F4F8" },
+  summary: { color: "#475569", fontSize: 13 },
+  empty: { padding: 24, textAlign: "center", color: "#64748B" },
 });
