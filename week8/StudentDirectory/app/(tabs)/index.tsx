@@ -1,54 +1,58 @@
-import { router } from "expo-router";
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import StudentItem from "@/components/student-item";
-import { Student } from "@/data/students";
-import { SafeAreaView } from "react-native-safe-area-context";
 import SearchBar from "@/components/search-bar";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import StudentDetail from "@/components/student-detail";
+import StudentItem from "@/components/student-item";
 import { useStudents } from "@/context/students-context";
+import { Student } from "@/data/students";
 import { useDebounce } from "@/hooks/use-debounce";
+import { api } from "@/services/api";
+import { router } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function HomeScreen() {
-    // State 1: the current search query
     const [query, setQuery] = useState<string>("");
-    // Week 6: a ref to the search TextInput, so we can focus it from code
     const searchRef = useRef<TextInput>(null);
-    // Week 6: focus the search bar 300ms after mount (lets the tab animation finish)
+    const debouncedQuery = useDebounce(query, 300);
+
+    const { isLoading, error } = useStudents();
+    const [filtered, setFiltered] = useState<Student[]>([]);
+    const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
+
     useEffect(() => {
         const timer = setTimeout(() => {
             searchRef.current?.focus();
         }, 300);
         return () => clearTimeout(timer);
-    }, []); // [] — run once on mount only
-    // Week 6: debounce the query. The filter only runs 300ms after typing stops
-    const debouncedQuery = useDebounce(query, 300);
-    // Week 7: read isLoading alongside students from context
-    const { students, isLoading } = useStudents();
-    // State 2: the currently selected student (null = none selected)
-    const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
-    // Toggle selection: tap same student to deselect
+    }, []);
+
+    useEffect(() => {
+        if (isLoading) return;
+        api.get<Student[]>("/students", { params: { q: debouncedQuery } })
+            .then(({ data }) => setFiltered(data))
+            .catch(() => setFiltered([]));
+    }, [debouncedQuery, isLoading]);
+
     const handleSelect = useCallback((student: Student) => {
         setSelectedStudent((prev) => (prev?.id === student.id ? null : student));
     }, []);
-    // Derive the selected student from the live list.
-    // Becomes null automatically if the student is removed.
-    const selected = students.find((s) => s.id === selectedStudent?.id) ?? null;
-    // Filter students based on the debounced query
-    const filtered = useMemo(() => {
-        return students.filter((s) => {
-            return (
-                s.name.toLowerCase().includes(debouncedQuery.toLowerCase()) ||
-                s.department.toLowerCase().includes(debouncedQuery.toLowerCase())
-            );
-        });
-    }, [students, debouncedQuery]);
 
+    const selected = filtered.find((s) => s.id === selectedStudent?.id) ?? null;
 
     if (isLoading) {
         return (
             <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
                 <ActivityIndicator size="large" color="#0D9488" />
+                <Text style={{ marginTop: 12, color: "#64748B" }}>Loading students...</Text>
+            </View>
+        );
+    }
+
+    if (error) {
+        return (
+            <View style={{ flex: 1, justifyContent: "center", alignItems: "center", padding: 24 }}>
+                <Text style={{ fontSize: 18, fontWeight: "bold", color: "#EF4444" }}>Connection Error</Text>
+                <Text style={{ color: "#64748B", marginTop: 8, textAlign: "center" }}>{error}</Text>
             </View>
         );
     }
@@ -74,7 +78,7 @@ export default function HomeScreen() {
                 )}
                 ListEmptyComponent={
                     <View style={styles.empty}>
-                        <Text style={styles.emptyText}>No students match "{query}"</Text>
+                        <Text style={styles.emptyText}>No students match &quot;{query}&quot;</Text>
                     </View>
                 }
             />
