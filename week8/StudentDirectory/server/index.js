@@ -103,8 +103,7 @@ app.get("/students", (req, res) => {
   const results = term
     ? students.filter(
         (s) =>
-          s.name.toLowerCase().includes(term) ||
-          s.department.toLowerCase().includes(term)
+          s.name.toLowerCase().includes(term)
       )
     : students;
   res.json(results);
