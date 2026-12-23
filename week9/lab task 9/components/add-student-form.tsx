@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text } from "react-native";
 import { useStudents } from "../context/students-context";
@@ -55,6 +55,7 @@ function validateForm(data: FormData): FormErrors {
 
 export default function AddStudentForm() {
     const { dispatch } = useStudents();
+    const { scannedId } = useLocalSearchParams<{ scannedId?: string }>();
 
     const [formData, setFormData] = useState<FormData>({
         name: "",
@@ -72,12 +73,15 @@ export default function AddStudentForm() {
     const [photo, setPhoto] = useState<string | null>(null);
     const [location, setLocation] = useState({ label: "", latitude: 0, longitude: 0 });
 
-
     const updateField = (field: keyof FormData, value: string) => {
         setFormData((prev) => ({ ...prev, [field]: value }));
     };
 
-    const markTouched = (field: keyof FormData) => {
+    useEffect(() => {
+        if (scannedId) {
+            updateField("studentId", String(scannedId));
+        }
+    }, [scannedId]);    const markTouched = (field: keyof FormData) => {
         setTouched((prev) => ({ ...prev, [field]: true }));
     };
 
@@ -143,8 +147,6 @@ export default function AddStudentForm() {
         return () => {
             cancelled = true;
         };
-        // submitTrigger is the intentional trigger — formData is captured
-        // at the moment the effect fires, which is exactly what we want.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [submitTrigger]);
 
@@ -173,6 +175,10 @@ export default function AddStudentForm() {
                 autoCapitalize="none"
                 error={getFieldError("studentId")}
             />
+
+            <Pressable style={styles.scanButton} onPress={() => router.push("/scan-id" as any)}>
+                <Text style={styles.scanButtonText}>Scan ID</Text>
+            </Pressable>
 
             <FormField
                 label="Department"
@@ -234,5 +240,21 @@ const styles = StyleSheet.create({
         color: "#FFFFFF",
         fontSize: 15,
         fontWeight: "700",
+    },
+    scanButton: {
+        backgroundColor: "#EFF6FF",
+        borderRadius: 8,
+        paddingVertical: 8,
+        paddingHorizontal: 14,
+        alignSelf: "flex-start",
+        marginTop: -12,
+        marginBottom: 16,
+        borderWidth: 1,
+        borderColor: "#BFDBFE",
+    },
+    scanButtonText: {
+        color: "#1D4ED8",
+        fontSize: 13,
+        fontWeight: "600",
     },
 });
